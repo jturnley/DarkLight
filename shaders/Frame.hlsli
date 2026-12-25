@@ -1,4 +1,6 @@
-// Dark Light - Copyright (C) 2026 Saint. GPL-3.0-or-later; adapted from the Dark Light feature written for Open Shaders.
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Saint. With the Modding and Linking exceptions in EXCEPTIONS.md.
+// Adapted from the Dark Light feature written for Open Shaders.
 // The game's own per-frame constants (b12). They have the same layout in every game version but VR, which holds two eyes.
 #ifndef FRAME_HLSLI
 #define FRAME_HLSLI

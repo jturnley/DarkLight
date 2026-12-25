@@ -10,4 +10,6 @@ if OUT.exists():
 shutil.copytree(ROOT / "data", OUT)
 for name in ("DarkLight.dll", "DarkLight.pdb"):
     shutil.copy2(ROOT / "build" / "release" / name, OUT / "SKSE" / "Plugins" / name)
+for name in ("COPYING.txt", "EXCEPTIONS.md", "README.md"):
+    shutil.copy2(ROOT / name, OUT / name)
 print(*sorted(str(path.relative_to(OUT)) for path in OUT.rglob("*") if path.is_file()), sep="\n")

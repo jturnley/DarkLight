@@ -1,4 +1,6 @@
-// Dark Light - Copyright (C) 2026 Saint. GPL-3.0-or-later; adapted from the Dark Light feature written for Open Shaders.
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Saint. With the Modding and Linking exceptions in EXCEPTIONS.md.
+// Adapted from the Dark Light feature written for Open Shaders.
 #include "DarkLight.hlsli"
 #include "Frame.hlsli"
 #include "Noise.hlsli"

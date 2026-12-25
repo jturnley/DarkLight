@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Saint. With the Modding and Linking exceptions in EXCEPTIONS.md.
 // Offline tests: bodies as other plugins add them, and the shader on Direct3D's software renderer.
 //   DarkLightTests [folder]
 // With a folder of shaders compiled from the Open Shaders feature this came from (flat.cso, flat_reverse.cso, vr.cso, vr_reverse.cso), its

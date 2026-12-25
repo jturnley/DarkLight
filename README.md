@@ -41,8 +41,11 @@ drawn at once.
 
 ## License
 
-GPL-3.0-or-later with the Modding and Linking exceptions (`COPYING.txt`, `EXCEPTIONS.md`). Adapted from code written for
-[Open Shaders](https://github.com/alandtse/open-shaders).
+[GPL-3.0](COPYING.txt) WITH [Modding Exception AND GPL-3.0 Linking Exception (with Corresponding Source)](EXCEPTIONS.md), the license of
+[Community Shaders](https://github.com/community-shaders/skyrim-community-shaders). The Modded Code is Skyrim and its variants; the Modding
+Libraries are SKSE and CommonLib and its variants.
+
+Adapted from code written for [Open Shaders](https://github.com/alandtse/open-shaders), a fork of Community Shaders.
 
 - `extern/ShaderBridge/ShaderBridgeAPI.h` is MIT, by miyata0105.
 - `extern/SKSEMenuFramework/SKSEMenuFramework.h` is from [SKSE Menu Framework](https://github.com/QTR-Modding/SKSE-Menu-Framework-3), GPL-3.0.

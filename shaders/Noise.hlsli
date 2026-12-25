@@ -1,4 +1,6 @@
-// Dark Light - Copyright (C) 2026 Saint. GPL-3.0-or-later; adapted from Open Shaders' Common/Random.hlsli and Common/ValueNoise.hlsli.
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Saint. With the Modding and Linking exceptions in EXCEPTIONS.md.
+// Adapted from Open Shaders' Common/Random.hlsli and Common/ValueNoise.hlsli.
 #ifndef NOISE_HLSLI
 #define NOISE_HLSLI
 

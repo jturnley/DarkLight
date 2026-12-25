@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Saint. With the Modding and Linking exceptions in EXCEPTIONS.md.
+
 #pragma once
 
 // Shader Bridge puts the pack Data\Shaders\ShaderBridge\Packs\DarkLight.json into the lighting shader. It makes a mesh pure black, in the lit

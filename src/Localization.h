@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Saint. With the Modding and Linking exceptions in EXCEPTIONS.md.
+
 #pragma once
 
 // Every text a player sees has a key and its English wording in the code. Data\SKSE\Plugins\DarkLight\Translations\DarkLight_<LANGUAGE>.txt
