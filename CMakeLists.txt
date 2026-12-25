@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(DarkLight VERSION 1.0.0 LANGUAGES CXX)
+project(DarkLight VERSION 1.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -46,11 +46,10 @@ add_custom_target(Shaders DEPENDS ${SHADER_HEADERS})
 
 add_commonlibsse_plugin(${PROJECT_NAME} NAME "Dark Light" AUTHOR "Saint" VERSION ${PROJECT_VERSION} USE_ADDRESS_LIBRARY SOURCES
 	src/main.cpp
+	src/Bodies.cpp
 	src/Bridge.cpp
-	src/Creatures.cpp
 	src/Localization.cpp
 	src/Menu.cpp
-	src/Names.cpp
 	src/Renderer.cpp
 	src/Settings.cpp
 	src/World.cpp
@@ -60,7 +59,7 @@ target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_23)
 target_compile_definitions(${PROJECT_NAME} PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE _SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING)
 target_compile_options(${PROJECT_NAME} PRIVATE /Zc:preprocessor /permissive- /EHsc /utf-8 /W4 /external:W0 /external:anglebrackets /Zi)
 target_link_options(${PROJECT_NAME} PRIVATE /DEBUG:FULL /OPT:REF /OPT:ICF)
-target_include_directories(${PROJECT_NAME} PRIVATE src "${CMAKE_CURRENT_BINARY_DIR}/gen")
+target_include_directories(${PROJECT_NAME} PRIVATE src api "${CMAKE_CURRENT_BINARY_DIR}/gen")
 target_include_directories(${PROJECT_NAME} SYSTEM PRIVATE extern/SKSEMenuFramework extern/ShaderBridge "${DETOURS_INCLUDE_DIR}")
 target_precompile_headers(${PROJECT_NAME} PRIVATE src/PCH.h)
 target_link_libraries(${PROJECT_NAME} PRIVATE nlohmann_json::nlohmann_json "${DETOURS_LIBRARY}" d3d11)
@@ -72,7 +71,7 @@ if(DARKLIGHT_TESTS)
 	add_dependencies(DarkLightTests Shaders)
 	target_compile_options(DarkLightTests PRIVATE /Zc:preprocessor /permissive- /EHsc /utf-8 /W4)
 	target_compile_definitions(DarkLightTests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
-	target_include_directories(DarkLightTests PRIVATE src "${CMAKE_CURRENT_BINARY_DIR}/gen")
+	target_include_directories(DarkLightTests PRIVATE src api "${CMAKE_CURRENT_BINARY_DIR}/gen")
 	target_link_libraries(DarkLightTests PRIVATE d3d11 d3dcompiler dxguid)
 	add_test(NAME DarkLightTests COMMAND DarkLightTests)
 endif()

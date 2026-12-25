@@ -96,7 +96,7 @@ namespace DarkLight::Bridge
 	{
 		if (REL::Module::IsVR()) {
 			// Shader Bridge does not know VR's own constant buffers and could hand out one that is taken.
-			logger::info("Shader Bridge does not support VR; Void Maidens are drawn as smoke instead of a black body");
+			logger::info("Shader Bridge does not support VR; meshes cannot be drawn black");
 			return;
 		}
 		using GetInterface = const ShaderBridge::Interface* (*)(std::uint32_t);
@@ -104,12 +104,12 @@ namespace DarkLight::Bridge
 		const auto get = module ? reinterpret_cast<GetInterface>(GetProcAddress(module, "ShaderBridge_GetInterface")) : nullptr;
 		bridge = get ? get(ShaderBridge::kInterfaceVersion) : nullptr;
 		if (!bridge) {
-			logger::warn("Shader Bridge {}; Void Maidens are drawn as smoke instead of a black body", module ? "is too old" : "is not installed");
+			logger::warn("Shader Bridge {}; meshes cannot be drawn black", module ? "is too old" : "is not installed");
 			return;
 		}
 		slot = bridge->GetRegister(kPack, kResource, ShaderBridge::kLighting);
 		if (slot < 0) {
-			logger::warn("Shader Bridge {} has no room for the black body in this shader suite (see ShaderBridge.log); Void Maidens are drawn as smoke instead", bridge->GetBridgeVersion());
+			logger::warn("Shader Bridge {} has no room for the black body in this shader suite (see ShaderBridge.log); meshes cannot be drawn black", bridge->GetBridgeVersion());
 			return;
 		}
 		const int setup = bridge->RegisterDraw("Dark Light", ShaderBridge::kLighting, ShaderBridge::kAfterSetupGeometry, OnSetupGeometry, nullptr, kDrawOrder);

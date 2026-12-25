@@ -1,8 +1,8 @@
-// Offline tests: the creatures' names, and the shader on Direct3D's software renderer.
+// Offline tests: bodies as other plugins add them, and the shader on Direct3D's software renderer.
 //   DarkLightTests [folder]
 // With a folder of shaders compiled from the Open Shaders feature this came from (flat.cso, flat_reverse.cso, vr.cso, vr_reverse.cso), its
 // picture is compared with theirs too.
-#include "CreatureNames.h"
+#include "BodyData.h"
 #include "FrameData.h"
 
 #include <DirectXMath.h>
@@ -17,6 +17,8 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <limits>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -35,21 +37,6 @@ namespace
 	{
 		std::printf("%s %s\n", a_passed ? "ok  " : "FAIL", a_what.c_str());
 		failures += !a_passed;
-	}
-
-	void TestNames()
-	{
-		using namespace DarkLightCreatures;
-		constexpr Rename                kind{ "Draugr", "Void Husk" };
-		constexpr std::array<Rename, 4> ranks{ { kind, { "Draugr Overlord", "Void Shambler" }, { "Draugr Wight", "Void Ghoul" }, { "Draugr Wight Lord", "Void Wight" } } };
-		Check(GetName("Draugr", ranks, kind) == "Void Husk", "a plain draugr is a Void Husk");
-		Check(GetName("Draugr Wight Lord", ranks, kind) == "Void Wight", "a rank matches its whole name");
-		Check(GetName("Patrol draugr Scout", ranks, kind) == "Patrol Void Husk Scout", "an unknown rank keeps the rest of its name");
-		Check(GetName("Yrek Redtooth", ranks, kind).empty(), "an individual keeps their name");
-		constexpr Rename russian{ "Драугр", "Husk" };
-		Check(GetName("Старый драугр", {}, russian) == "Старый Husk", "a small Russian letter still matches");
-		Check(GetName("Draugr", {}, { "", "Void Husk" }).empty(), "a record the load order lacks renames nothing");
-		Check(GetLevelScale(1, 10.0f) == 1.0f && std::abs(GetLevelScale(34, 10.0f) - 4.3f) < 1e-4f, "strength grows with the level");
 	}
 
 	constexpr UINT  kWidth = 384;
@@ -206,6 +193,12 @@ namespace
 		return { a_vector.x, a_vector.y, a_vector.z };
 	}
 
+	constexpr float                kReach = 300.0f;
+	constexpr float                kStrength = 1.5f;
+	constexpr float                kSmokeReach = 40.0f;
+	constexpr float                kSmokeDensity = 0.12f;
+	constexpr std::array<float, 3> kGlowColor{ 2.1f, 4.2f, 6.0f };
+
 	DarkLight::FrameData MakeFrame(bool a_hasNormals)
 	{
 		DarkLight::FrameData frame{};
@@ -218,38 +211,126 @@ namespace
 		frame.shadowSteps = 12;
 		frame.frameIndex = 5;
 		frame.absorptionScale = 1.0f / 1.6f;
-		frame.shroudReach = 300.0f;
-		frame.shroudStrength = 1.5f;
-		frame.smokeReach = 40.0f;
-		frame.smokeDensity = 0.12f;
-		frame.eyeColor = { 2.1f, 4.2f, 6.0f };
 		frame.time = 123.4f;
-		for (std::uint32_t i = 0; i < 3; ++i) {
-			const Vector feet = kCamera + ahead * (320.0f + 180.0f * static_cast<float>(i)) + kRight * (150.0f * static_cast<float>(i) - 100.0f) - Vector{ 0, 0, 120 };
-			const auto   first = frame.shroudCount * DarkLight::kMaxCapsulesPerShroud;
-			frame.capsules[first] = { ToFloat3(feet + Vector{ 0, 0, 20 }), 10.0f, ToFloat3(feet + Vector{ 0, 0, 100 }), 0.0f };
-			frame.capsules[first + 1] = { ToFloat3(feet + Vector{ 0, 0, 80 } - kRight * 25.0f), 4.0f, ToFloat3(feet + Vector{ 0, 0, 80 } + kRight * 25.0f), 0.0f };
-			auto& shroud = frame.shrouds[frame.shroudCount++];
-			shroud.center = ToFloat3(feet + Vector{ 0, 0, 60 });
-			shroud.smokeRadius = 65.0f + 40.0f;
-			shroud.boundRadius = 65.0f + 300.0f;
-			shroud.eyeRadius = 0.8f;
-			shroud.firstCapsule = first;
-			shroud.capsuleCount = 2;
-			shroud.blackBody = i == 1;
-			shroud.reachScale = 1.0f;
-			shroud.strengthScale = 1.0f + static_cast<float>(i);
-			shroud.eyeHalo = 0.02f;
-			shroud.airDarkness = i == 2 ? 0.5f : 1.0f;
-			for (int eye = 0; eye < 2; ++eye) {
-				const Vector position = feet + Vector{ 0, 0, 105 } + kRight * (eye ? 2.6f : -2.6f) - ahead * 11.0f;
-				shroud.eyes[eye] = { position.x, position.y, position.z, 1.0f };
+		for (int i = 0; i < 3; ++i) {
+			const Vector                feet = kCamera + ahead * (320.0f + 180.0f * static_cast<float>(i)) + kRight * (150.0f * static_cast<float>(i) - 100.0f) - Vector{ 0, 0, 120 };
+			const auto                  capsule = [](const Vector& a_start, float a_radius, const Vector& a_end) { return DarkLightAPI::Capsule{ { a_start.x, a_start.y, a_start.z }, a_radius, { a_end.x, a_end.y, a_end.z }, 0.0f }; };
+			const DarkLightAPI::Capsule capsules[]{
+				capsule(feet + Vector{ 0, 0, 20 }, 10.0f, feet + Vector{ 0, 0, 100 }),
+				capsule(feet + Vector{ 0, 0, 80 } - kRight * 25.0f, 4.0f, feet + Vector{ 0, 0, 80 } + kRight * 25.0f)
+			};
+			DarkLightAPI::Body body{};
+			body.capsules = capsules;
+			body.capsuleCount = 2;
+			body.solid = i == 1;
+			body.reach = kReach;
+			body.strength = kStrength * (1.0f + static_cast<float>(i));
+			body.air = i == 2 ? 0.5f : 1.0f;
+			body.smokeReach = kSmokeReach;
+			body.smokeDensity = kSmokeDensity;
+			std::ranges::copy(kGlowColor, body.glowColor);
+			body.glowRadius = 0.8f;
+			body.glowHalo = 0.02f;
+			for (int side = 0; side < 2; ++side) {
+				const Vector position = feet + Vector{ 0, 0, 105 } + kRight * (side ? 2.6f : -2.6f) - ahead * 11.0f;
+				body.glows[side] = { { position.x, position.y, position.z }, 1.0f };
 			}
+			DarkLight::AddBody(frame, body);
 		}
 		frame.bufferSize[0] = kWidth;
 		frame.bufferSize[1] = kHeight;
 		frame.hasNormals = a_hasNormals;
 		return frame;
+	}
+
+	// The same scene as the original shader reads it: one reach, smoke and color for all, scaled for each body.
+	struct OriginalBody
+	{
+		DarkLight::Float3 center;
+		float             boundRadius;
+		DarkLight::Float4 eyes[2];
+		float             eyeRadius;
+		std::uint32_t     firstCapsule;
+		std::uint32_t     capsuleCount;
+		std::uint32_t     blackBody;
+		float             reachScale;
+		float             smokeRadius;
+		float             strengthScale;
+		float             eyeHalo;
+		float             airDarkness;
+		float             pad[3];
+	};
+
+	struct OriginalFrame
+	{
+		DarkLight::LightData lights[DarkLight::kMaxLights];
+		std::uint32_t        lightCount;
+		float                haze, directional, glint;
+		std::uint32_t        shadowSteps, frameIndex, bodyCount;
+		float                absorptionScale, reach, strength, smokeReach, smokeDensity;
+		float                eyeColor[3];
+		float                time;
+		OriginalBody         bodies[DarkLight::kMaxBodies];
+		DarkLight::Capsule   capsules[DarkLight::kMaxCapsules];
+	};
+	static_assert(sizeof(OriginalBody) == 96 && sizeof(OriginalFrame) == 512 + 64 + 768 + 3072);
+
+	OriginalFrame ToOriginal(const DarkLight::FrameData& a_frame)
+	{
+		OriginalFrame result{};
+		std::ranges::copy(a_frame.lights, result.lights);
+		std::ranges::copy(a_frame.capsules, result.capsules);
+		std::ranges::copy(kGlowColor, result.eyeColor);
+		result.lightCount = a_frame.lightCount;
+		result.haze = a_frame.haze;
+		result.directional = a_frame.directional;
+		result.glint = a_frame.glint;
+		result.shadowSteps = a_frame.shadowSteps;
+		result.frameIndex = a_frame.frameIndex;
+		result.bodyCount = a_frame.bodyCount;
+		result.absorptionScale = a_frame.absorptionScale;
+		result.reach = kReach;
+		result.strength = kStrength;
+		result.smokeReach = kSmokeReach;
+		result.smokeDensity = kSmokeDensity;
+		result.time = a_frame.time;
+		for (std::uint32_t i = 0; i < a_frame.bodyCount; ++i) {
+			const auto& body = a_frame.bodies[i];
+			result.bodies[i] = { body.center, body.boundRadius, { body.glows[0], body.glows[1] }, body.glowRadius, body.firstCapsule, body.capsuleCount, body.solid,
+				body.reach / kReach, body.smokeRadius, body.strength / kStrength, body.glowHalo, body.air, {} };
+		}
+		return result;
+	}
+
+	void TestBodies()
+	{
+		auto frame = std::make_unique<DarkLight::FrameData>();
+		const DarkLightAPI::Capsule capsules[]{ { { 0, 0, 0 }, 2, { 0, 0, 10 }, 0 }, { { -5, 0, 5 }, 1, { 5, 0, 5 }, 0 } };
+		DarkLightAPI::Body          body{};
+		body.capsules = capsules;
+		body.capsuleCount = 2;
+		body.reach = 100.0f;
+		body.smokeReach = 10.0f;
+		body.strength = 1.0f;
+		body.air = 3.0f;
+		Check(DarkLight::AddBody(*frame, body) && frame->bodyCount == 1, "a body is added");
+		const auto& data = frame->bodies[0];
+		const float radius = std::hypot(6.0f, 2.0f, 7.0f);
+		Check(data.center.x == 0.0f && data.center.z == 5.0f && std::abs(data.boundRadius - radius - 100.0f) < 1e-3f && std::abs(data.smokeRadius - radius - 10.0f) < 1e-3f, "its bounds hold every capsule");
+		Check(data.air == 1.0f, "darkness in the air is at most full");
+
+		auto bad = body;
+		bad.strength = std::numeric_limits<float>::quiet_NaN();
+		Check(!DarkLight::AddBody(*frame, bad), "a value that is not a number is refused");
+		bad = body;
+		bad.capsuleCount = DarkLightAPI::kMaxCapsulesPerBody + 1;
+		Check(!DarkLight::AddBody(*frame, bad), "too many capsules are refused");
+		bad = body;
+		bad.capsuleCount = 0;
+		Check(!DarkLight::AddBody(*frame, bad) && frame->bodyCount == 1, "a body without a shape is refused and leaves no trace");
+		while (frame->bodyCount < DarkLightAPI::kMaxBodies)
+			DarkLight::AddBody(*frame, body);
+		Check(!DarkLight::AddBody(*frame, body), "a full frame takes no more");
 	}
 
 	class Gpu
@@ -261,7 +342,7 @@ namespace
 			ready = SUCCEEDED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, 0, &kLevel, 1, D3D11_SDK_VERSION, &device, nullptr, &context));
 		}
 
-		std::vector<XMFLOAT4> Run(const void* a_code, std::size_t a_size, const Scene& a_scene, const DarkLight::FrameData& a_frame)
+		std::vector<XMFLOAT4> Run(const void* a_code, std::size_t a_size, const Scene& a_scene, const auto& a_frame)
 		{
 			ComPtr<ID3D11ComputeShader> shader;
 			if (FAILED(device->CreateComputeShader(a_code, a_size, nullptr, &shader)))
@@ -410,7 +491,7 @@ namespace
 			if (a_reference) {
 				std::ifstream     file(*a_reference / (name + ".cso"), std::ios::binary);
 				const std::string reference{ std::istreambuf_iterator<char>(file), {} };
-				const auto        expected = reference.empty() ? std::vector<XMFLOAT4>{} : gpu.Run(reference.data(), reference.size(), scene, MakeFrame(true));
+				const auto        expected = reference.empty() ? std::vector<XMFLOAT4>{} : gpu.Run(reference.data(), reference.size(), scene, ToOriginal(MakeFrame(true)));
 				Check(!expected.empty(), name + ": the original shader runs");
 				if (!expected.empty()) {
 					const auto off = Compare(image, expected);
@@ -431,7 +512,7 @@ namespace
 int main(int a_count, char** a_arguments)
 {
 	SetConsoleOutputCP(CP_UTF8);
-	TestNames();
+	TestBodies();
 	TestShader(a_count > 1 ? std::optional<std::filesystem::path>(a_arguments[1]) : std::nullopt);
 	std::printf("%d failed\n", failures);
 	return failures ? 1 : 0;

@@ -2,7 +2,6 @@
 
 #include "Bridge.h"
 #include "Localization.h"
-#include "Names.h"
 #include "Settings.h"
 #include "World.h"
 
@@ -45,55 +44,19 @@ namespace DarkLight::Menu
 		void DrawStatus()
 		{
 			const auto status = World::GetStatus();
-			UI::Text(T("status", "Now: creatures %u, dark lights %u"), status.creatures, status.lights);
-			for (const auto& creature : Names::GetPublished()) {
-				if (creature.name) {
-					UI::Bullet();
-					UI::Text(T("status_level", "%s, level %u"), creature.name, static_cast<unsigned>(creature.level));
-				}
-			}
+			UI::Text(T("status", "Now: dark lights %u, bodies of darkness %u"), status.lights, status.bodies);
 			if (!status.available)
 				UI::TextWrapped("%s", T("status_not_drawn", "The darkness cannot be drawn. DarkLight.log says why."));
 			else if (!Bridge::CanDrawBlack())
-				UI::TextWrapped("%s", T("status_no_bridge", "Shader Bridge is missing or has no room in this shader suite, so Void Maidens are drawn as smoke instead of a black body. DarkLight.log and ShaderBridge.log say why."));
+				UI::TextWrapped("%s", T("status_no_bridge", "Shader Bridge is missing or has no room in this shader suite, so meshes cannot be drawn pure black for other mods. DarkLight.log and ShaderBridge.log say why."));
 			UI::Separator();
-		}
-
-		bool DrawCreatureSettings(Settings& settings)
-		{
-			bool changed = false;
-			changed |= UI::Checkbox(L("enabled", "Enabled"), &settings.enabled);
-			changed |= UI::Checkbox(L("shroud_draugr", "Void Husks (Draugr)"), &settings.shroudDraugr);
-			Hint(T("shroud_draugr_tooltip", "Turns draugr into Void Husks: bodies of smoke and darkness with only their eyes visible. Higher ranks have names of their own, up to the Void King."));
-			changed |= UI::Checkbox(L("shroud_wispmothers", "Void Maidens (Wispmothers)"), &settings.shroudWispmothers);
-			Hint(T("shroud_wispmothers_tooltip", "Turns wispmothers into Void Maidens: a pure black form that reflects no light, with glowing eyes."));
-			changed |= UI::Checkbox(L("shroud_wisps", "Void Motes (Wisps)"), &settings.shroudWisps);
-			Hint(T("shroud_wisps_tooltip", "Turns wisps into Void Motes: orbs of darkness around an ember of light."));
-			if (UI::Button(L("shroud_target", "Toggle Creature Under the Crosshair")))
-				World::ToggleTarget();
-			Hint(T("shroud_target_tooltip", "Changes one creature, or the nearest one when nothing is under the crosshair."));
-			changed |= UI::SliderFloat(L("shroud_reach", "Darkness Reach"), &settings.shroudReach, 0.0f, kMaxShroudReach, "%.0f", UI::ImGuiSliderFlags_AlwaysClamp);
-			Hint(T("shroud_reach_tooltip", "How far from its body a creature darkens the surroundings, in game units."));
-			changed |= UI::SliderFloat(L("shroud_strength", "Darkness Strength"), &settings.shroudStrength, 0.0f, kMaxStrength, "%.2f", UI::ImGuiSliderFlags_AlwaysClamp);
-			Hint(T("shroud_strength_tooltip", "How much light a level 1 creature absorbs around itself."));
-			changed |= UI::SliderFloat(L("shroud_level_growth", "Strength per Level"), &settings.shroudLevelGrowth, 0.0f, kMaxLevelGrowth, "%.0f%%", UI::ImGuiSliderFlags_AlwaysClamp);
-			Hint(T("shroud_level_growth_tooltip", "How much stronger the darkness gets with each of the creature's levels, as a share of its strength at level 1. 0 makes all of them equal."));
-			changed |= UI::SliderFloat(L("smoke_reach", "Smoke Reach"), &settings.smokeReach, 0.0f, kMaxSmokeReach, "%.0f", UI::ImGuiSliderFlags_AlwaysClamp);
-			Hint(T("smoke_reach_tooltip", "How far the smoke streams from a creature's skin, in game units."));
-			changed |= UI::SliderFloat(L("smoke_density", "Smoke Density"), &settings.smokeDensity, 0.0f, kMaxSmokeDensity, "%.2f", UI::ImGuiSliderFlags_AlwaysClamp);
-			changed |= UI::ColorEdit3(L("eye_color", "Eye Color"), &settings.eyeColor.x);
-			changed |= UI::SliderFloat(L("eye_brightness", "Eye Brightness"), &settings.eyeBrightness, 0.0f, kMaxEyeBrightness, "%.1f", UI::ImGuiSliderFlags_AlwaysClamp);
-			UI::Separator();
-			if (UI::Button(L("reset", "Restore Defaults"))) {
-				settings = {};
-				changed = true;
-			}
-			return changed;
 		}
 
 		bool DrawLightSettings(Settings& settings)
 		{
 			bool changed = false;
+			changed |= UI::Checkbox(L("enabled", "Enabled"), &settings.enabled);
+			Hint(T("enabled_tooltip", "Off, nothing is darkened, for other mods that use Dark Light too."));
 			changed |= UI::Checkbox(L("use_negative_lights", "Use Negative Lights"), &settings.useNegativeLights);
 			Hint(T("use_negative_lights_tooltip", "Lights placed by mods with the Negative flag absorb light. Their color sets which colors they absorb: white absorbs all of them."));
 			changed |= UI::Checkbox(L("follow_player", "Surround the Player"), &settings.followPlayer);
@@ -107,6 +70,11 @@ namespace DarkLight::Menu
 			Hint(T("radius_tooltip", "Reach of placed darkness and of the player's, in game units. Negative lights use their own radius."));
 			changed |= UI::SliderFloat(L("strength", "Strength"), &settings.strength, 0.0f, kMaxStrength, "%.2f", UI::ImGuiSliderFlags_AlwaysClamp);
 			Hint(T("strength_tooltip", "How much light is absorbed. High values reach full black."));
+			UI::Separator();
+			if (UI::Button(L("reset", "Restore Defaults"))) {
+				settings = {};
+				changed = true;
+			}
 			return changed;
 		}
 
@@ -127,14 +95,9 @@ namespace DarkLight::Menu
 			return changed;
 		}
 
-		void __stdcall DrawCreatures()
-		{
-			DrawStatus();
-			EditSettings(DrawCreatureSettings);
-		}
-
 		void __stdcall DrawLights()
 		{
+			DrawStatus();
 			EditSettings(DrawLightSettings);
 		}
 
@@ -151,7 +114,6 @@ namespace DarkLight::Menu
 			return;
 		}
 		SKSEMenuFramework::SetSection(T("name", "Dark Light"));
-		SKSEMenuFramework::AddSectionItem(T("section_creatures", "Creatures"), DrawCreatures);
 		SKSEMenuFramework::AddSectionItem(T("section_lights", "Dark lights"), DrawLights);
 		SKSEMenuFramework::AddSectionItem(T("section_look", "Look"), DrawLook);
 	}

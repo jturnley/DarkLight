@@ -1,8 +1,9 @@
 #include "World.h"
 
+#include "Bodies.h"
 #include "Bridge.h"
-#include "Creatures.h"
 #include "Renderer.h"
+#include "Settings.h"
 
 namespace DarkLight::World
 {
@@ -36,9 +37,8 @@ namespace DarkLight::World
 
 		std::atomic<bool>          placeRequested = false;
 		std::atomic<bool>          clearRequested = false;
-		std::atomic<bool>          targetRequested = false;
 		std::atomic<std::uint32_t> lightCount = 0;
-		std::atomic<std::uint32_t> creatureCount = 0;
+		std::atomic<std::uint32_t> bodyCount = 0;
 		std::atomic<bool>          available = true;
 		std::atomic<bool>          sceneChanged = false;
 
@@ -134,21 +134,20 @@ namespace DarkLight::World
 		{
 			// A click that cannot be carried out now must not take effect in another place later.
 			placeRequested = false;
-			targetRequested = false;
 			if (clearRequested.exchange(false))
 				placedLights.clear();
 			frame.lightCount = 0;
-			frame.shroudCount = 0;
+			frame.bodyCount = 0;
 			scanTimer = kScanInterval;
 			if (!active)
 				return;
 			active = false;
 			negativeLights.clear();
 			ShowNegativeLights();
-			Creatures::ReleaseAll();
+			Bodies::Stop();
 		}
 
-		void HandleRequests(const RE::NiPoint3& a_eye)
+		void HandleRequests()
 		{
 			if (clearRequested.exchange(false))
 				placedLights.clear();
@@ -160,8 +159,6 @@ namespace DarkLight::World
 					placedLights.push_back(player->GetPosition() + RE::NiPoint3{ std::sin(heading) * kPlaceDistance, std::cos(heading) * kPlaceDistance, kPlayerCenterHeight });
 				}
 			}
-			if (targetRequested.exchange(false))
-				Creatures::ToggleTarget(a_eye);
 		}
 
 		void BeforeWorld(const Settings& a_settings)
@@ -174,7 +171,7 @@ namespace DarkLight::World
 				Deactivate();
 				return;
 			}
-			// Without a way to draw the darkness, creatures would be hidden with nothing in their place.
+			// Without a way to draw the darkness, lights and creatures would be hidden with nothing in their place.
 			const bool ready = Renderer::IsReady();
 			available.store(ready, std::memory_order_relaxed);
 			if (!ready) {
@@ -187,8 +184,8 @@ namespace DarkLight::World
 			const float        frameTime = std::clamp(RE::GetSecondsSinceLastFrame(), 0.0f, 0.1f);
 			if (!ui->GameIsPaused())
 				smokeTime = std::fmod(smokeTime + frameTime, kSmokeTimeWrap);
-			HandleRequests(eye);
-			Creatures::Collect(a_settings, eye, frame);
+			HandleRequests();
+			Bodies::Collect(eye, frameTime, frame);
 
 			scanTimer += frameTime;
 			if (!a_settings.useNegativeLights) {
@@ -206,24 +203,19 @@ namespace DarkLight::World
 		{
 			static std::uint32_t frameIndex = 0;
 			++frameIndex;
-			if (frame.lightCount > 0 || frame.shroudCount > 0) {
+			if (frame.lightCount > 0 || frame.bodyCount > 0) {
 				frame.haze = a_settings.haze;
 				frame.directional = a_settings.directional;
 				frame.glint = a_settings.glint;
 				frame.shadowSteps = a_settings.shadowSteps;
 				frame.frameIndex = IsTemporal() ? frameIndex : 0;
 				frame.absorptionScale = a_settings.linearScene ? 1.0f : 1.0f / kGameGamma;
-				frame.shroudReach = a_settings.shroudReach;
-				frame.shroudStrength = a_settings.shroudStrength;
-				frame.smokeReach = a_settings.smokeReach;
-				frame.smokeDensity = a_settings.smokeDensity;
-				frame.eyeColor = { a_settings.eyeColor.x * a_settings.eyeBrightness, a_settings.eyeColor.y * a_settings.eyeBrightness, a_settings.eyeColor.z * a_settings.eyeBrightness };
 				frame.time = smokeTime;
 				if (!Renderer::Draw(frame))
 					Deactivate();
 			}
 			lightCount.store(frame.lightCount, std::memory_order_relaxed);
-			creatureCount.store(frame.shroudCount, std::memory_order_relaxed);
+			bodyCount.store(frame.bodyCount, std::memory_order_relaxed);
 		}
 
 		struct RenderWorld
@@ -265,7 +257,6 @@ namespace DarkLight::World
 	void Reset()
 	{
 		placedLights.clear();
-		Creatures::ClearTargets();
 		Deactivate();
 	}
 
@@ -279,13 +270,8 @@ namespace DarkLight::World
 		clearRequested = true;
 	}
 
-	void ToggleTarget()
-	{
-		targetRequested = true;
-	}
-
 	Status GetStatus()
 	{
-		return { lightCount.load(std::memory_order_relaxed), creatureCount.load(std::memory_order_relaxed), available.load(std::memory_order_relaxed) };
+		return { lightCount.load(std::memory_order_relaxed), bodyCount.load(std::memory_order_relaxed), available.load(std::memory_order_relaxed) };
 	}
 }

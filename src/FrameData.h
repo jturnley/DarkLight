@@ -6,9 +6,9 @@
 namespace DarkLight
 {
 	inline constexpr std::uint32_t kMaxLights = 16;
-	inline constexpr std::uint32_t kMaxShrouds = 8;
-	inline constexpr std::uint32_t kMaxCapsulesPerShroud = 12;
-	inline constexpr std::uint32_t kMaxCapsules = kMaxShrouds * kMaxCapsulesPerShroud;
+	inline constexpr std::uint32_t kMaxBodies = 8;
+	inline constexpr std::uint32_t kMaxCapsulesPerBody = 12;
+	inline constexpr std::uint32_t kMaxCapsules = kMaxBodies * kMaxCapsulesPerBody;
 
 	struct Float3
 	{
@@ -33,21 +33,24 @@ namespace DarkLight
 		float  coreRadius;
 	};
 
-	struct ShroudData
+	struct BodyData
 	{
 		Float3        center;
-		float         boundRadius;
-		Float4        eyes[2];
-		float         eyeRadius;
+		float         boundRadius;  // Holds the body and the darkness it casts
+		Float4        glows[2];
+		Float3        glowColor;
+		float         glowRadius;
+		float         reach;
+		float         strength;
+		float         smokeReach;
+		float         smokeDensity;
 		std::uint32_t firstCapsule;
 		std::uint32_t capsuleCount;
-		std::uint32_t blackBody;
-		float         reachScale;
-		float         smokeRadius;
-		float         strengthScale;
-		float         eyeHalo;
-		float         airDarkness;
-		Float3        pad;
+		std::uint32_t solid;
+		float         smokeRadius;  // Holds the body and its smoke
+		float         glowHalo;
+		float         air;
+		float         pad[2];
 	};
 
 	struct Capsule
@@ -67,22 +70,18 @@ namespace DarkLight
 		float         glint;
 		std::uint32_t shadowSteps;
 		std::uint32_t frameIndex;
-		std::uint32_t shroudCount;
+		std::uint32_t bodyCount;
 		float         absorptionScale;
-		float         shroudReach;
-		float         shroudStrength;
-		float         smokeReach;
-		float         smokeDensity;
-		Float3        eyeColor;
 		float         time;
-		ShroudData    shrouds[kMaxShrouds];
+		float         framePad[3];
+		BodyData      bodies[kMaxBodies];
 		Capsule       capsules[kMaxCapsules];
 		float         bufferSize[2];
 		std::uint32_t hasNormals;
 		std::uint32_t pad;
 	};
 	static_assert(sizeof(LightData) == 32);
-	static_assert(sizeof(ShroudData) == 96);
+	static_assert(sizeof(BodyData) == 112);
 	static_assert(sizeof(Capsule) == 32);
-	static_assert(sizeof(FrameData) == kMaxLights * sizeof(LightData) + 64 + kMaxShrouds * sizeof(ShroudData) + kMaxCapsules * sizeof(Capsule) + 16);
+	static_assert(sizeof(FrameData) == kMaxLights * sizeof(LightData) + 48 + kMaxBodies * sizeof(BodyData) + kMaxCapsules * sizeof(Capsule) + 16);
 }

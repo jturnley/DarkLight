@@ -78,18 +78,18 @@ namespace DarkLight
 		return float2(max(closest - halfChord, 0.0), min(closest + halfChord, rayLength));
 	}
 
-	/** @brief Glow of an eye drawn as a point: a bright core and a soft halo with a share of its brightness. */
-	float EyeGlow(float3 eyePosition, float radius, float halo, float3 rayDirection, float rayLength)
+	/** @brief A glowing point: a bright core and a soft halo with a share of its brightness. */
+	float Glow(float3 glowPosition, float radius, float halo, float3 rayDirection, float rayLength)
 	{
-		static const float MinAngularRadius = 0.0012;  // Keeps a distant eye about a pixel wide
+		static const float MinAngularRadius = 0.0012;  // Keeps a distant one about a pixel wide
 		static const float HaloWidth = 4.0;
-		static const float SurfaceMargin = 3.0;  // The eye may sit this far under the face it belongs to
+		static const float SurfaceMargin = 3.0;  // It may sit this far under the surface it belongs to
 
-		float along = dot(eyePosition, rayDirection);
+		float along = dot(glowPosition, rayDirection);
 		if (along <= 0.0 || along > rayLength + SurfaceMargin)
 			return 0.0;
 		radius = max(radius, along * MinAngularRadius);
-		float miss = length(eyePosition - rayDirection * along) / radius;
+		float miss = length(glowPosition - rayDirection * along) / radius;
 		return exp(-miss * miss) + halo * exp(-miss * miss / (HaloWidth * HaloWidth));
 	}
 }

@@ -4,8 +4,8 @@
 #include "Noise.hlsli"
 
 #define MAX_DARK_LIGHTS 16
-#define MAX_SHROUDS 8
-#define MAX_SHROUD_CAPSULES 96
+#define MAX_BODIES 8
+#define MAX_BODY_CAPSULES 96
 
 struct DarkLightData
 {
@@ -15,24 +15,27 @@ struct DarkLightData
 	float CoreRadius;  // Room taken by whatever carries the source, which must not block it
 };
 
-struct ShroudData
+struct BodyData
 {
 	float3 Center;
-	float BoundRadius;
-	float4 Eyes[2];  // World position, brightness
-	float EyeRadius;
+	float BoundRadius;  // Holds the body and the darkness it casts
+	float4 Glows[2];    // World position, brightness
+	float3 GlowColor;
+	float GlowRadius;
+	float Reach;
+	float Strength;
+	float SmokeReach;
+	float SmokeDensity;
 	uint FirstCapsule;
 	uint CapsuleCount;
-	uint BlackBody;
-	float ReachScale;
-	float SmokeRadius;  // Bounds the body and its smoke; BoundRadius also covers the darkness it casts
-	float StrengthScale;
-	float EyeHalo;  // Share of the eyes' brightness in the glow around them
-	float AirDarkness;  // Fades to 0 while the creature is out of sight, or it would darken the air through walls
-	float3 pad;
+	uint Solid;         // A black mesh fills the shape
+	float SmokeRadius;  // Holds the body and its smoke
+	float GlowHalo;     // Share of the brightness in the soft light around a glowing point
+	float Air;          // Fades to 0 while the body is out of sight, or it would darken the air through walls
+	float2 pad;
 };
 
-struct ShroudCapsule
+struct BodyCapsule
 {
 	float3 Start;
 	float Radius;
@@ -49,19 +52,15 @@ cbuffer DarkLightFrame : register(b0)
 	float Glint;
 	uint ShadowSteps;
 	uint FrameIndex;
-	uint ShroudCount;
+	uint BodyCount;
 	float AbsorptionScale;  // Converts absorption of linear light to the encoding of the scene target
-	float ShroudReach;
-	float ShroudStrength;
-	float SmokeReach;
-	float SmokeDensity;
-	float3 EyeColor;
 	float Time;
-	ShroudData Shrouds[MAX_SHROUDS];
-	ShroudCapsule Capsules[MAX_SHROUD_CAPSULES];
+	float3 framePad0;
+	BodyData Bodies[MAX_BODIES];
+	BodyCapsule Capsules[MAX_BODY_CAPSULES];
 	float2 BufferSize;
 	uint HasNormals;  // The shader suite's normals and gloss are bound; without them normals come from depth
-	uint framePad;
+	uint framePad1;
 };
 
 Texture2D<float> DepthTexture : register(t0);
@@ -150,15 +149,15 @@ static const float SmokeNoiseScale = 0.09;  // Wisps per game unit
 static const float SmokeSpeed = 0.35;       // Outward flow cycles per second
 static const float SmokeTravel = 22.0;      // Game units a wisp moves outward in one cycle
 static const float OpaqueAbsorption = 12.0;
-static const float ShroudAirDensity = 0.4;   // Darkness of the air around a creature, relative to a placed source
-static const float ShroudCoreRadius = 24.0;  // Cloth and limbs around the body that must not block its own darkness
+static const float BodyAirDensity = 0.4;   // Darkness of the air around a body, relative to a placed source
+static const float BodyCoreRadius = 24.0;  // Cloth and limbs around the body that must not block its own darkness
 
-/** @brief Distance to a shroud's body, negative inside, and the direction away from it. */
-float GetBodyDistance(float3 position, ShroudData shroud, out float3 outward)
+/** @brief Distance to a body, negative inside, and the direction away from it. */
+float GetBodyDistance(float3 position, BodyData body, out float3 outward)
 {
 	float nearest = 1e6;
 	outward = float3(0.0, 0.0, 1.0);
-	[loop] for (uint i = shroud.FirstCapsule; i < shroud.FirstCapsule + shroud.CapsuleCount; i++)
+	[loop] for (uint i = body.FirstCapsule; i < body.FirstCapsule + body.CapsuleCount; i++)
 	{
 		float3 offset = DarkLight::FromCapsuleAxis(position, Capsules[i].Start, Capsules[i].End);
 		float axisDistance = length(offset);
@@ -181,50 +180,50 @@ float GetStreamingNoise(float3 position, float3 outward)
 }
 
 /** @brief Darkness of the body and its smoke along a view ray. */
-float GetSmokeAbsorption(ShroudData shroud, float3 origin, float3 rayDirection, float rayLength, float noise)
+float GetSmokeAbsorption(BodyData body, float3 origin, float3 rayDirection, float rayLength, float noise)
 {
-	float2 interval = DarkLight::SphereInterval(shroud.Center - origin, shroud.SmokeRadius, rayDirection, rayLength);
+	float2 interval = DarkLight::SphereInterval(body.Center - origin, body.SmokeRadius, rayDirection, rayLength);
 	if (interval.y <= interval.x)
 		return 0.0;
-	float reach = max(SmokeReach * shroud.ReachScale, 1.0);
+	float reach = max(body.SmokeReach, 1.0);
 	float stepLength = (interval.y - interval.x) / float(SmokeSteps);
 	float absorption = 0.0;
 	[loop] for (uint i = 0; i < SmokeSteps && absorption < OpaqueAbsorption; i++)
 	{
 		float3 position = origin + rayDirection * (interval.x + (float(i) + noise) * stepLength);
 		float3 outward;
-		float bodyDistance = GetBodyDistance(position, shroud, outward);
+		float bodyDistance = GetBodyDistance(position, body, outward);
 		if (bodyDistance <= 0.0) {
-			// A black body is drawn from its real mesh, so its capsules only stand in for hidden ones.
-			absorption += (shroud.BlackBody ? SmokeDensity : CoreDensity) * stepLength;
+			// A black mesh fills a solid body; for others the capsules stand in for it.
+			absorption += (body.Solid ? body.SmokeDensity : CoreDensity) * stepLength;
 		} else if (bodyDistance < reach) {
 			float fade = 1.0 - bodyDistance / reach;
 			float wisps = saturate(2.2 * GetStreamingNoise(position, outward) - 0.4);
-			absorption += SmokeDensity * fade * fade * lerp(wisps, 1.0, fade * fade) * stepLength;
+			absorption += body.SmokeDensity * fade * fade * lerp(wisps, 1.0, fade * fade) * stepLength;
 		}
 	}
 	return absorption;
 }
 
-/** @brief Glow of a shroud's eyes, dimmed by the smoke of other shrouds in front of them. */
-float GetEyeGlow(uint shroudIndex, float3 cameraPosition, float3 rayDirection, float rayLength, float noise)
+/** @brief Light of a body's glowing points, dimmed by the smoke of other bodies in front of them. */
+float3 GetGlow(uint bodyIndex, float3 cameraPosition, float3 rayDirection, float rayLength, float noise)
 {
-	ShroudData shroud = Shrouds[shroudIndex];
+	BodyData body = Bodies[bodyIndex];
 	float glow = 0.0;
-	[unroll] for (uint eye = 0; eye < 2; eye++)
-		glow += shroud.Eyes[eye].w * DarkLight::EyeGlow(shroud.Eyes[eye].xyz - cameraPosition, shroud.EyeRadius, shroud.EyeHalo, rayDirection, rayLength);
+	[unroll] for (uint i = 0; i < 2; i++)
+		glow += body.Glows[i].w * DarkLight::Glow(body.Glows[i].xyz - cameraPosition, body.GlowRadius, body.GlowHalo, rayDirection, rayLength);
 	[branch] if (glow > MinAbsorption)
 	{
-		float eyeDistance = min(rayLength, dot(shroud.Eyes[0].xyz - cameraPosition, rayDirection));
+		float glowDistance = min(rayLength, dot(body.Glows[0].xyz - cameraPosition, rayDirection));
 		float absorption = 0.0;
-		[loop] for (uint other = 0; other < ShroudCount; other++)
+		[loop] for (uint other = 0; other < BodyCount; other++)
 		{
-			if (other != shroudIndex)
-				absorption += GetSmokeAbsorption(Shrouds[other], cameraPosition, rayDirection, eyeDistance, noise);
+			if (other != bodyIndex)
+				absorption += GetSmokeAbsorption(Bodies[other], cameraPosition, rayDirection, glowDistance, noise);
 		}
 		glow *= exp(-absorption);
 	}
-	return glow;
+	return glow * body.GlowColor;
 }
 
 [numthreads(8, 8, 1)] void main(uint2 pixel : SV_DispatchThreadID) {
@@ -272,39 +271,38 @@ float GetEyeGlow(uint shroudIndex, float3 cameraPosition, float3 rayDirection, f
 
 	float3 cameraPosition = CameraPosAdjust[eye].xyz;
 	float3 worldPosition = position + cameraPosition;
-	float eyeGlow = 0.0;
+	float3 glow = 0.0;
 	float overlap = 0.0;
-	[loop] for (uint shroudIndex = 0; shroudIndex < ShroudCount; shroudIndex++)
+	[loop] for (uint bodyIndex = 0; bodyIndex < BodyCount; bodyIndex++)
 	{
-		ShroudData shroud = Shrouds[shroudIndex];
-		absorption += GetSmokeAbsorption(shroud, cameraPosition, rayDirection, rayLength, noise);
-		eyeGlow += GetEyeGlow(shroudIndex, cameraPosition, rayDirection, rayLength, noise);
+		BodyData body = Bodies[bodyIndex];
+		absorption += GetSmokeAbsorption(body, cameraPosition, rayDirection, rayLength, noise);
+		glow += GetGlow(bodyIndex, cameraPosition, rayDirection, rayLength, noise);
 
-		float strength = ShroudStrength * shroud.StrengthScale;
-		float cast = shroud.AirDarkness * ShroudAirDensity * Haze * strength * DarkLight::RayDensity(shroud.Center - cameraPosition, ShroudReach * shroud.ReachScale, rayDirection, rayLength);
+		float cast = body.Air * BodyAirDensity * Haze * body.Strength * DarkLight::RayDensity(body.Center - cameraPosition, body.Reach, rayDirection, rayLength);
 
-		float3 fromCenter = worldPosition - shroud.Center;
-		[branch] if (!isSky && dot(fromCenter, fromCenter) < shroud.BoundRadius * shroud.BoundRadius)
+		float3 fromCenter = worldPosition - body.Center;
+		[branch] if (!isSky && dot(fromCenter, fromCenter) < body.BoundRadius * body.BoundRadius)
 		{
 			float3 outward;
-			float bodyDistance = max(GetBodyDistance(worldPosition, shroud, outward), 0.0);
-			float surface = strength * DarkLight::Falloff(bodyDistance, ShroudReach * shroud.ReachScale) * lerp(1.0, saturate(dot(normal, -outward)), Directional);
+			float bodyDistance = max(GetBodyDistance(worldPosition, body, outward), 0.0);
+			float surface = body.Strength * DarkLight::Falloff(bodyDistance, body.Reach) * lerp(1.0, saturate(dot(normal, -outward)), Directional);
 			[branch] if (ShadowSteps > 0 && surface > MinAbsorption)
-				surface *= GetScreenSpaceVisibility(position, position - outward * bodyDistance, ShroudCoreRadius, noise, eye);
+				surface *= GetScreenSpaceVisibility(position, position - outward * bodyDistance, BodyCoreRadius, noise, eye);
 			cast += surface;
 		}
 		cast *= cast;
 		overlap += cast * cast;
 	}
 
-	// Overlapping creatures darken little more than the strongest one, or a group would black out everything.
+	// Overlapping bodies darken little more than the strongest one, or a group would black out everything.
 	absorption += sqrt(sqrt(overlap));
 
-	if (eyeGlow < MinAbsorption && all(absorption < MinAbsorption))
+	if (all(glow < MinAbsorption) && all(absorption < MinAbsorption))
 		return;
 
 	float4 color = SceneColor[pixel];
 	color.rgb *= exp(-absorption * AbsorptionScale);
-	color.rgb += pow(max(EyeColor * eyeGlow, 0.0), AbsorptionScale);
+	color.rgb += pow(max(glow, 0.0), AbsorptionScale);
 	SceneColor[pixel] = color;
 }

@@ -23,18 +23,6 @@ namespace DarkLight
 			a_visit("Directional", a_settings.directional);
 			a_visit("Glint", a_settings.glint);
 			a_visit("ShadowSteps", a_settings.shadowSteps);
-			a_visit("ShroudDraugr", a_settings.shroudDraugr);
-			a_visit("ShroudWispmothers", a_settings.shroudWispmothers);
-			a_visit("ShroudWisps", a_settings.shroudWisps);
-			a_visit("ShroudReach", a_settings.shroudReach);
-			a_visit("ShroudStrength", a_settings.shroudStrength);
-			a_visit("ShroudLevelGrowth", a_settings.shroudLevelGrowth);
-			a_visit("SmokeReach", a_settings.smokeReach);
-			a_visit("SmokeDensity", a_settings.smokeDensity);
-			a_visit("EyeColorRed", a_settings.eyeColor.x);
-			a_visit("EyeColorGreen", a_settings.eyeColor.y);
-			a_visit("EyeColorBlue", a_settings.eyeColor.z);
-			a_visit("EyeBrightness", a_settings.eyeBrightness);
 			a_visit("LinearScene", a_settings.linearScene);
 		}
 
@@ -50,15 +38,6 @@ namespace DarkLight
 			limit(a_settings.directional, defaults.directional, 0.0f, 1.0f);
 			limit(a_settings.glint, defaults.glint, 0.0f, kMaxGlint);
 			a_settings.shadowSteps = std::min(a_settings.shadowSteps, kMaxShadowSteps);
-			limit(a_settings.shroudReach, defaults.shroudReach, 0.0f, kMaxShroudReach);
-			limit(a_settings.shroudStrength, defaults.shroudStrength, 0.0f, kMaxStrength);
-			limit(a_settings.shroudLevelGrowth, defaults.shroudLevelGrowth, 0.0f, kMaxLevelGrowth);
-			limit(a_settings.smokeReach, defaults.smokeReach, 0.0f, kMaxSmokeReach);
-			limit(a_settings.smokeDensity, defaults.smokeDensity, 0.0f, kMaxSmokeDensity);
-			limit(a_settings.eyeColor.x, defaults.eyeColor.x, 0.0f, 1.0f);
-			limit(a_settings.eyeColor.y, defaults.eyeColor.y, 0.0f, 1.0f);
-			limit(a_settings.eyeColor.z, defaults.eyeColor.z, 0.0f, 1.0f);
-			limit(a_settings.eyeBrightness, defaults.eyeBrightness, 0.0f, kMaxEyeBrightness);
 		}
 	}
 

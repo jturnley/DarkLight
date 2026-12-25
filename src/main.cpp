@@ -1,7 +1,7 @@
+#include "Bodies.h"
 #include "Bridge.h"
 #include "Localization.h"
 #include "Menu.h"
-#include "Names.h"
 #include "Settings.h"
 #include "World.h"
 
@@ -39,20 +39,19 @@ namespace
 		const bool hookFirst = REL::Module::IsVR();
 		switch (a_message->type) {
 		case SKSE::MessagingInterface::kPostLoad:
-			if (hookFirst)
-				World::Install();
+			if (hookFirst && World::Install())
+				Bodies::Enable();
 			break;
 		case SKSE::MessagingInterface::kPostPostLoad:
 			Settings::Load();
-			Names::Install();
 			break;
 		case SKSE::MessagingInterface::kDataLoaded:
 			L10n::Load();  // The game has read its language only by now
 			Menu::Register();
 			Bridge::Connect();
 			World::WatchLoadingScreens();
-			if (!hookFirst)
-				World::Install();
+			if (!hookFirst && World::Install())
+				Bodies::Enable();
 			break;
 		case SKSE::MessagingInterface::kPreLoadGame:
 		case SKSE::MessagingInterface::kNewGame:

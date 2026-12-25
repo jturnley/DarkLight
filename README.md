@@ -1,14 +1,14 @@
 # Dark Light
 
-Turns draugr into Void Husks, wispmothers into Void Maidens and wisps into Void Motes: living darkness that absorbs the light around it,
-stronger the higher the creature's level. Lights with the Negative flag become sources of darkness too.
+Darkness as a light source: it absorbs the light around it, ambient light, reflections, fire and water included. Lights with the Negative flag
+become sources of darkness, and other mods can add bodies of darkness: shapes of smoke and shadow with glowing points, or meshes drawn pure
+black. It changes no creature by itself; [Terrors of the Void](../Terrors%20of%20the%20Void) does that with it.
 
 ## Requirements
 
 - SKSE64 and Address Library for SKSE Plugins
 - Community Shaders, or a fork such as Open Shaders
-- [Shader Bridge](https://www.nexusmods.com/skyrimspecialedition/mods/204692) 0.2.0 or newer, for the black body of Void Maidens. Without it, and in
-  VR, they are drawn as smoke
+- [Shader Bridge](https://www.nexusmods.com/skyrimspecialedition/mods/204692) 0.2.0 or newer (optional), to draw meshes pure black for other mods. Not in VR
 - SKSE Menu Framework (optional), for the settings in game. They are saved in `Data/SKSE/Plugins/DarkLight.json`
 
 One DLL is made for Skyrim SE, AE and VR.
@@ -17,8 +17,15 @@ One DLL is made for Skyrim SE, AE and VR.
 
 - `src/World.cpp` wraps the game's world rendering: it gathers the darkness before and draws it after, when water, fire and spells are in the image.
 - `src/Renderer.cpp` runs `shaders/DarkLightCS.hlsl` on the finished image. The shader is compiled into the DLL and changes no shader file.
-- `data/Shaders/ShaderBridge/Packs/DarkLight.json` is the code Shader Bridge adds to the lighting shader. `src/Bridge.cpp` turns it on for a Maiden's meshes.
-- Nothing in the save or in any plugin changes; names are replaced only while they are shown.
+- `data/Shaders/ShaderBridge/Packs/DarkLight.json` is the code Shader Bridge adds to the lighting shader. `src/Bridge.cpp` turns it on for the
+  meshes other mods ask for.
+- `src/Bodies.cpp` is the other end of the interface below.
+- Nothing in the save or in any plugin changes.
+
+## For other mods
+
+`api/DarkLightAPI.h` is the interface: copy it into an SKSE plugin, register two callbacks, and add bodies of darkness every frame. At most 8 are
+drawn at once.
 
 ## Differences from the Open Shaders feature it came from
 
