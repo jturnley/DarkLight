@@ -2,7 +2,9 @@
 
 Darkness as a light source: it absorbs the light around it, ambient light, reflections, fire and water included. Lights with the Negative flag
 become sources of darkness, and other mods can add bodies of darkness: shapes of smoke and shadow with glowing points, or meshes drawn pure
-black. It changes no creature by itself; [Terrors of the Void](../Terrors%20of%20the%20Void) does that with it.
+black. It changes no creature by itself; Terrors of the Void, a separate mod, does that with it.
+
+> **Early version.** The offline tests pass, but it has not been tested in game yet.
 
 ## Requirements
 
@@ -33,10 +35,14 @@ drawn at once.
 
 ## Building
 
-`build.cmd` builds the DLL and runs the offline tests. It needs Visual Studio 2022, vcpkg and CommonLibSSE-NG 19 in `extern/CommonLibSSE-NG`.
+`build.cmd` builds the DLL and runs the offline tests. It needs Visual Studio 2022, vcpkg and
+[CommonLibSSE-NG](https://github.com/alandtse/CommonLibSSE-NG) 19.0.0, cloned with its submodules into `extern/CommonLibSSE-NG`.
 `python tools/package.py` puts the mod into `dist/Dark Light`.
 
 ## License
 
-GPL-3.0-or-later with the Modding and Linking exceptions (`COPYING.txt`, `EXCEPTIONS.md`). Adapted from code written for Open Shaders.
-`extern/ShaderBridge/ShaderBridgeAPI.h` is MIT, by miyata0105.
+GPL-3.0-or-later with the Modding and Linking exceptions (`COPYING.txt`, `EXCEPTIONS.md`). Adapted from code written for
+[Open Shaders](https://github.com/alandtse/open-shaders).
+
+- `extern/ShaderBridge/ShaderBridgeAPI.h` is MIT, by miyata0105.
+- `extern/SKSEMenuFramework/SKSEMenuFramework.h` is from [SKSE Menu Framework](https://github.com/QTR-Modding/SKSE-Menu-Framework-3), GPL-3.0.
