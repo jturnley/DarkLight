@@ -1,0 +1,34 @@
+{
+	"id": "DarkLight",
+	"version": "1.0.0",
+	"resources": [
+		{
+			"name": "Body",
+			"kind": "cbuffer",
+			"stage": "ps",
+			"macro": "DARKLIGHT_BODY_REG"
+		}
+	],
+	"inserts": [
+		{
+			"point": "Lighting.PS.Global",
+			"lines": [
+				"// Dark Light: a key, not a flag, because another effect's buffer may still be bound at this register.",
+				"cbuffer DarkLightBody : register(DARKLIGHT_BODY_REG) { uint4 DarkLightBodyKey; };"
+			]
+		},
+		{
+			"point": "Lighting.PS.After",
+			"lines": [
+				"\t[flatten] if (all(DarkLightBodyKey == uint4(0x4B524144, 0x4847494C, 0x59444F42, 0x4B434C42))) {",
+				"\t\tpsout.Diffuse.rgb = 0.0;",
+				"#if defined(DEFERRED)",
+				"\t\tpsout.Albedo.rgb = 0.0;",
+				"\t\tpsout.Specular.rgb = 0.0;",
+				"\t\tpsout.Reflectance.rgb = 0.0;",
+				"#endif",
+				"\t}"
+			]
+		}
+	]
+}

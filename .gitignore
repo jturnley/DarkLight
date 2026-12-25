@@ -1,0 +1,5 @@
+build/
+dist/
+__pycache__/
+# a plain copy of alandtse/CommonLibSSE-NG 19.0.0: clone it here, with submodules
+extern/CommonLibSSE-NG/

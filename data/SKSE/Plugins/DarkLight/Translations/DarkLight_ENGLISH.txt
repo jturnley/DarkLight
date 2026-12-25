@@ -1,0 +1,62 @@
+# Dark Light. One text per line: key, a tab, the text. Keep %u, %s and %% as they are.
+clear	Remove Placed Darkness
+directional	Directional
+directional_tooltip	At 1 only surfaces facing the source darken, like a lamp in reverse. At 0 every surface in reach does.
+enabled	Enabled
+eye_brightness	Eye Brightness
+eye_color	Eye Color
+follow_player	Surround the Player
+follow_player_tooltip	Keeps a source of darkness on the player.
+glint	Dark Glint
+glint_tooltip	Black highlights on smooth and wet surfaces, where a normal light would shine.
+haze	Haze
+haze_tooltip	Darkness of the air itself, seen as a dark cloud around the source. 0 darkens surfaces only.
+linear_scene	Linear Scene
+linear_scene_tooltip	For shader suites that light the scene in linear color all the way through. Turn it on only if the darkness looks too weak in its outer parts.
+name	Dark Light
+name_dead	Void Dead
+name_ghoul	Void Ghoul
+name_hulking_husk	Hulking Void Husk
+name_husk	Void Husk
+name_king	Void King
+name_knight	Void Knight
+name_lord	Void Lord
+name_maiden	Void Maiden
+name_mote	Void Mote
+name_shambler	Void Shambler
+name_squire	Void Squire
+name_wight	Void Wight
+place	Place Darkness Ahead
+radius	Radius
+radius_tooltip	Reach of placed darkness and of the player's, in game units. Negative lights use their own radius.
+reset	Restore Defaults
+section_creatures	Creatures
+section_lights	Dark lights
+section_look	Look
+shadow_steps	Shadow Steps
+shadow_steps_tooltip	Objects on screen shield what is behind them from the darkness. More steps are more precise and cost more. 0 turns this off.
+shroud_draugr	Void Husks (Draugr)
+shroud_draugr_tooltip	Turns draugr into Void Husks: bodies of smoke and darkness with only their eyes visible. Higher ranks have names of their own, up to the Void King.
+shroud_level_growth	Strength per Level
+shroud_level_growth_tooltip	How much stronger the darkness gets with each of the creature's levels, as a share of its strength at level 1. 0 makes all of them equal.
+shroud_reach	Darkness Reach
+shroud_reach_tooltip	How far from its body a creature darkens the surroundings, in game units.
+shroud_strength	Darkness Strength
+shroud_strength_tooltip	How much light a level 1 creature absorbs around itself.
+shroud_target	Toggle Creature Under the Crosshair
+shroud_target_tooltip	Changes one creature, or the nearest one when nothing is under the crosshair.
+shroud_wispmothers	Void Maidens (Wispmothers)
+shroud_wispmothers_tooltip	Turns wispmothers into Void Maidens: a pure black form that reflects no light, with glowing eyes.
+shroud_wisps	Void Motes (Wisps)
+shroud_wisps_tooltip	Turns wisps into Void Motes: orbs of darkness around an ember of light.
+smoke_density	Smoke Density
+smoke_reach	Smoke Reach
+smoke_reach_tooltip	How far the smoke streams from a creature's skin, in game units.
+status	Now: creatures %u, dark lights %u
+status_level	%s, level %u
+status_no_bridge	Shader Bridge is missing or has no room in this shader suite, so Void Maidens are drawn as smoke instead of a black body. DarkLight.log and ShaderBridge.log say why.
+status_not_drawn	The darkness cannot be drawn. DarkLight.log says why.
+strength	Strength
+strength_tooltip	How much light is absorbed. High values reach full black.
+use_negative_lights	Use Negative Lights
+use_negative_lights_tooltip	Lights placed by mods with the Negative flag absorb light. Their color sets which colors they absorb: white absorbs all of them.
