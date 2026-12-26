@@ -6,6 +6,8 @@ black. It changes no creature by itself; [Terrors of the Void](https://github.co
 
 > **Early version.** Tested in game on one Skyrim AE setup with Open Shaders. Skyrim SE and VR have not been tested yet.
 
+Download: [Dark Light on Nexus Mods](https://www.nexusmods.com/skyrimspecialedition/mods/205332)
+
 ## Requirements
 
 - SKSE64 and Address Library for SKSE Plugins
