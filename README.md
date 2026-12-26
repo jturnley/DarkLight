@@ -4,7 +4,7 @@ Darkness as a light source: it absorbs the light around it, ambient light, refle
 become sources of darkness, and other mods can add bodies of darkness: shapes of smoke and shadow with glowing points, or meshes drawn pure
 black. It changes no creature by itself; [Terrors of the Void](https://github.com/jturnley/TerrorsOfTheVoid), a separate mod, does that with it.
 
-> **Early version.** The offline tests pass, but it has not been tested in game yet.
+> **Early version.** Tested in game on one Skyrim AE setup with Open Shaders. Skyrim SE and VR have not been tested yet.
 
 ## Requirements
 
