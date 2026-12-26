@@ -12,7 +12,7 @@ Download: [Dark Light on Nexus Mods](https://www.nexusmods.com/skyrimspecialedit
 
 - SKSE64 and Address Library for SKSE Plugins
 - Community Shaders, or a fork such as Open Shaders
-- [Shader Bridge](https://www.nexusmods.com/skyrimspecialedition/mods/204692) 0.2.0 or newer (optional), to draw meshes pure black for other mods. Not in VR
+- [Shader Bridge](https://www.nexusmods.com/skyrimspecialedition/mods/204692) 0.3.0 or newer. It draws meshes pure black for other mods. Not needed in VR, where that feature is off
 - SKSE Menu Framework (optional), for the settings in game. They are saved in `Data/SKSE/Plugins/DarkLight.json`
 
 One DLL is made for Skyrim SE, AE and VR.
