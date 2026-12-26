@@ -2,7 +2,7 @@
 
 Darkness as a light source: it absorbs the light around it, ambient light, reflections, fire and water included. Lights with the Negative flag
 become sources of darkness, and other mods can add bodies of darkness: shapes of smoke and shadow with glowing points, or meshes drawn pure
-black. It changes no creature by itself; Terrors of the Void, a separate mod, does that with it.
+black. It changes no creature by itself; [Terrors of the Void](https://github.com/jturnley/TerrorsOfTheVoid), a separate mod, does that with it.
 
 > **Early version.** The offline tests pass, but it has not been tested in game yet.
 
@@ -28,6 +28,9 @@ One DLL is made for Skyrim SE, AE and VR.
 
 `api/DarkLightAPI.h` is the interface: copy it into an SKSE plugin, register two callbacks, and add bodies of darkness every frame. At most 8 are
 drawn at once.
+
+[Terrors of the Void](https://github.com/jturnley/TerrorsOfTheVoid) is a complete example with source: `src/Creatures.cpp` hands its creatures and
+attacks to Dark Light and turns day into night with `DimWorld`.
 
 ## Differences from the Open Shaders feature it came from
 
