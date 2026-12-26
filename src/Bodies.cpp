@@ -50,12 +50,29 @@ namespace DarkLight::Bodies
 				Bridge::AddBlack(static_cast<const RE::BSGeometry*>(a_geometry));
 		}
 
-		constexpr DarkLightAPI::Interface kInterface{ DarkLightAPI::kInterfaceVersion, Register, AddToFrame, BlackenMesh };
+		void DimWorld(const float a_absorption[3], float a_clearing)
+		{
+			if (!collecting || !a_absorption)
+				return;
+			const Float3 night{ a_absorption[0], a_absorption[1], a_absorption[2] };
+			const auto   isUsable = [](float a_value) { return std::isfinite(a_value) && a_value >= 0.0f; };
+			if (!isUsable(night.x) || !isUsable(night.y) || !isUsable(night.z) || !isUsable(a_clearing))
+				return;
+			const auto sum = [](const Float3& a_light) { return a_light.x + a_light.y + a_light.z; };
+			if (sum(night) > sum(collecting->night)) {
+				collecting->night = night;
+				collecting->nightClearing = a_clearing;
+			}
+		}
+
+		constexpr DarkLightAPI::Interface kInterface{ DarkLightAPI::kInterfaceVersion, Register, AddToFrame, BlackenMesh, DimWorld };
 	}
 
 	void Collect(const RE::NiPoint3& a_eye, float a_frameTime, FrameData& a_frame)
 	{
 		a_frame.bodyCount = 0;
+		a_frame.night = {};
+		a_frame.nightClearing = 0.0f;
 		Bridge::ClearBlack();
 		const DarkLightAPI::FrameInfo info{ sizeof(info), Bridge::CanDrawBlack(), { a_eye.x, a_eye.y, a_eye.z }, a_frameTime };
 		collecting = &a_frame;

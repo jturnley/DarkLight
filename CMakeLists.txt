@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(DarkLight VERSION 1.1.0 LANGUAGES CXX)
+project(DarkLight VERSION 1.2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -28,15 +28,16 @@ find_program(FXC NAMES fxc HINTS ${FXC_HINTS} REQUIRED)
 file(GLOB SHADER_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/shaders/*.hlsl*")
 set(SHADER_OUT "${CMAKE_CURRENT_BINARY_DIR}/gen/shaders")
 set(SHADER_HEADERS "")
-foreach(VARIANT "DarkLightCS" "DarkLightCS_VR")
+foreach(VARIANT "DarkLightCS" "DarkLightCS_VR" "MeterCS" "HandsCS")
 	set(DEFINES "")
+	string(REPLACE "_VR" "" SOURCE "${VARIANT}")
 	if(VARIANT MATCHES "_VR$")
 		set(DEFINES "/DVR=1")
 	endif()
 	add_custom_command(
 		OUTPUT "${SHADER_OUT}/${VARIANT}.h"
 		COMMAND "${CMAKE_COMMAND}" -E make_directory "${SHADER_OUT}"
-		COMMAND "${FXC}" /nologo /T cs_5_0 /E main /O3 /WX ${DEFINES} /Vn g_${VARIANT} /Fh "${SHADER_OUT}/${VARIANT}.h" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/DarkLightCS.hlsl"
+		COMMAND "${FXC}" /nologo /T cs_5_0 /E main /O3 /WX ${DEFINES} /Vn g_${VARIANT} /Fh "${SHADER_OUT}/${VARIANT}.h" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/${SOURCE}.hlsl"
 		DEPENDS ${SHADER_SOURCES}
 		COMMENT "fxc ${VARIANT}"
 		VERBATIM)
@@ -48,8 +49,10 @@ add_commonlibsse_plugin(${PROJECT_NAME} NAME "Dark Light" AUTHOR "Saint" VERSION
 	src/main.cpp
 	src/Bodies.cpp
 	src/Bridge.cpp
+	src/Exposure.cpp
 	src/Localization.cpp
 	src/Menu.cpp
+	src/Probe.cpp
 	src/Renderer.cpp
 	src/Settings.cpp
 	src/World.cpp

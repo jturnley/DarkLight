@@ -17,5 +17,7 @@ namespace DarkLight::Renderer
 	/** @brief True when the shader and the game's targets are there. Nothing may be hidden while they are not. */
 	bool IsReady();
 	/** @brief Draws the darkness in a_frame. Fills in what depends on the targets. False when the game's targets cannot be used. */
-	bool Draw(FrameData& a_frame);
+	bool Draw(FrameData& a_frame, bool a_report);
+	/** @brief The night of the frame last drawn, on the player's hands. Call right after the game has drawn them. */
+	void DrawHands(const FrameData& a_frame);
 }

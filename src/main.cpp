@@ -3,6 +3,7 @@
 
 #include "Bodies.h"
 #include "Bridge.h"
+#include "Exposure.h"
 #include "Localization.h"
 #include "Menu.h"
 #include "Settings.h"
@@ -53,6 +54,7 @@ namespace
 			Menu::Register();
 			Bridge::Connect();
 			World::WatchLoadingScreens();
+			Exposure::Install();
 			if (!hookFirst && World::Install())
 				Bodies::Enable();
 			break;

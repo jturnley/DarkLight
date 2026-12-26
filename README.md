@@ -31,7 +31,8 @@ drawn at once.
 
 ## Differences from the Open Shaders feature it came from
 
-- Open Shaders' auto exposure does not know about the darkness, so it may brighten the rest of the picture a little when much of it is dark.
+- Auto exposure is shown the picture without the darkness, as in the original, but the plugin finds the exposure pass by what it writes. If a
+  shader suite meters the picture in another way, it may brighten the darkness.
 
 ## Building
 

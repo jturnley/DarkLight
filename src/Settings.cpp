@@ -27,6 +27,7 @@ namespace DarkLight
 			a_visit("Glint", a_settings.glint);
 			a_visit("ShadowSteps", a_settings.shadowSteps);
 			a_visit("LinearScene", a_settings.linearScene);
+			a_visit("Diagnostics", a_settings.diagnostics);
 		}
 
 		void Sanitize(Settings& a_settings)
@@ -86,6 +87,21 @@ namespace DarkLight
 			}
 		});
 		Set(loaded);
+	}
+
+	void Settings::LoadChanges()
+	{
+		static std::filesystem::file_time_type known{};
+		std::error_code                        error;
+		const auto                             written = std::filesystem::last_write_time(kPath, error);
+		if (error || written == known)
+			return;
+		const bool first = known == std::filesystem::file_time_type{};
+		known = written;
+		if (first)
+			return;
+		Load();
+		logger::info("Settings loaded again");
 	}
 
 	void Settings::Save()

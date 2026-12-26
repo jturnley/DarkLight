@@ -28,6 +28,8 @@ namespace DarkLight
 		float w = 0.0f;
 	};
 
+	inline constexpr float kClearingShare = 0.35f;  // ClearingShare of the shader: what is left of the night close to somebody who carries a light
+
 	struct LightData
 	{
 		Float3 position;
@@ -76,12 +78,12 @@ namespace DarkLight
 		std::uint32_t bodyCount;
 		float         absorptionScale;
 		float         time;
-		float         framePad[3];
+		Float3        night;  // Light taken from the whole picture, the sky included
 		BodyData      bodies[kMaxBodies];
 		Capsule       capsules[kMaxCapsules];
 		float         bufferSize[2];
 		std::uint32_t hasNormals;
-		std::uint32_t pad;
+		float         nightClearing;  // The night is thin up to this distance from the camera; 0 for none
 	};
 	static_assert(sizeof(LightData) == 32);
 	static_assert(sizeof(BodyData) == 112);

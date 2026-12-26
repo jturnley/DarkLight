@@ -5,6 +5,7 @@
 // With a folder of shaders compiled from the Open Shaders feature this came from (flat.cso, flat_reverse.cso, vr.cso, vr_reverse.cso), its
 // picture is compared with theirs too.
 #include "BodyData.h"
+#include "CameraData.h"
 #include "FrameData.h"
 
 #include <DirectXMath.h>
@@ -26,6 +27,7 @@
 #include <vector>
 
 #include "shaders/DarkLightCS.h"
+#include "shaders/MeterCS.h"
 #include "shaders/DarkLightCS_VR.h"
 
 using namespace DirectX;
@@ -397,6 +399,53 @@ namespace
 			return result;
 		}
 
+		/** @brief The metering copy, half the size, of a scene of one color with a darkness texture whose used part is a quarter. */
+		std::vector<XMFLOAT4> RunMeter(const XMFLOAT4& a_color, float a_darkness)
+		{
+			ComPtr<ID3D11ComputeShader> shader;
+			if (FAILED(device->CreateComputeShader(g_MeterCS, sizeof(g_MeterCS), nullptr, &shader)))
+				return {};
+			const std::vector<XMFLOAT4> color(kWidth * kHeight, a_color);
+			std::vector<float>          absorbed(kWidth * kHeight, 4.9f);  // Outside the used part: must not be read
+			for (UINT y = 0; y < kHeight / 2; ++y)
+				std::fill_n(absorbed.begin() + y * kWidth, kWidth / 2, a_darkness);
+			const auto                       scene = MakeTexture(DXGI_FORMAT_R32G32B32A32_FLOAT, color.data(), sizeof(color[0]), D3D11_BIND_SHADER_RESOURCE);
+			const auto                       darkness = MakeTexture(DXGI_FORMAT_R32_FLOAT, absorbed.data(), 4, D3D11_BIND_SHADER_RESOURCE);
+			ComPtr<ID3D11Texture2D>          output, staging;
+			ComPtr<ID3D11UnorderedAccessView> outputView;
+			D3D11_TEXTURE2D_DESC             desc{ kWidth / 2, kHeight / 2, 1, 1, DXGI_FORMAT_R32G32B32A32_FLOAT, { 1, 0 }, D3D11_USAGE_DEFAULT, D3D11_BIND_UNORDERED_ACCESS, 0, 0 };
+			device->CreateTexture2D(&desc, nullptr, &output);
+			device->CreateUnorderedAccessView(output.Get(), nullptr, &outputView);
+			std::array<ComPtr<ID3D11ShaderResourceView>, 2> views;
+			device->CreateShaderResourceView(scene.Get(), nullptr, &views[0]);
+			device->CreateShaderResourceView(darkness.Get(), nullptr, &views[1]);
+			ID3D11ShaderResourceView* const rawViews[]{ views[0].Get(), views[1].Get() };
+			constexpr std::array<float, 4>  kUsed{ 0.5f, 0.5f, 0.0f, 0.0f };
+			const auto                      constants = MakeBuffer(kUsed.data(), sizeof(kUsed));
+			context->ClearState();
+			context->CSSetShader(shader.Get(), nullptr, 0);
+			context->CSSetConstantBuffers(0, 1, constants.GetAddressOf());
+			context->CSSetShaderResources(0, 2, rawViews);
+			context->CSSetUnorderedAccessViews(0, 1, outputView.GetAddressOf(), nullptr);
+			context->Dispatch((desc.Width + 7) / 8, (desc.Height + 7) / 8, 1);
+			context->ClearState();
+			desc.Usage = D3D11_USAGE_STAGING;
+			desc.BindFlags = 0;
+			desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+			device->CreateTexture2D(&desc, nullptr, &staging);
+			context->CopyResource(staging.Get(), output.Get());
+			D3D11_MAPPED_SUBRESOURCE mapped{};
+			if (FAILED(context->Map(staging.Get(), 0, D3D11_MAP_READ, 0, &mapped)))
+				return {};
+			std::vector<XMFLOAT4> result;
+			for (UINT y = 0; y < desc.Height; ++y) {
+				const auto* row = reinterpret_cast<const XMFLOAT4*>(static_cast<const std::byte*>(mapped.pData) + y * mapped.RowPitch);
+				result.insert(result.end(), row, row + desc.Width);
+			}
+			context->Unmap(staging.Get(), 0);
+			return result;
+		}
+
 		bool ready = false;
 
 	private:
@@ -454,6 +503,55 @@ namespace
 		}
 	}
 
+	// The camera table holds the same matrices for row vectors. Everything the shader reads must come out as the game's own constants do.
+	void TestCamera()
+	{
+		for (const Variant& variant : { Variant{ "flat", false, false }, Variant{ "vr_reverse", true, true } }) {
+			const std::size_t          eyes = variant.vr ? 2 : 1;
+			const auto                 expected = MakeScene(variant).gameConstants;
+			DarkLight::CameraConstants constants;
+			const auto                 matrix = [&](std::size_t a_place, std::size_t a_eye) {
+				XMMATRIX rows;
+				for (std::size_t row = 0; row < 4; ++row)
+					rows.r[row] = XMLoadFloat4(&expected[(a_place * eyes + a_eye) * 4 + row]);
+				return XMMatrixTranspose(rows);
+			};
+			for (std::size_t eye = 0; eye < eyes; ++eye) {
+				const auto& position = expected[40 * eyes + eye];
+				DarkLight::SetEye(constants, eyes, eye, matrix(0, eye), matrix(1, eye), matrix(2, eye), { position.x, position.y, position.z });
+			}
+			DarkLight::SetUsedShare(constants, eyes, kScaleX, kScaleY);
+			float      off = 0.0f;
+			const auto compare = [&](std::size_t a_row) {
+				const auto &left = constants.rows[a_row], &right = expected[a_row];
+				off = std::max({ off, std::abs(left.x - right.x), std::abs(left.y - right.y), std::abs(left.z - right.z), std::abs(left.w - right.w) });
+			};
+			for (const std::size_t place : { 0, 1, 2, 7, 8 }) {
+				for (std::size_t row = 0; row < 4 * eyes; ++row)
+					compare(place * eyes * 4 + row);
+			}
+			for (std::size_t eye = 0; eye < eyes; ++eye)
+				compare(40 * eyes + eye);
+			compare(42 * eyes + 1);
+			compare(42 * eyes + 2);
+			Check(off < 1e-3f, std::string(variant.name) + ": the camera from the game's table equals its constants (off by " + std::to_string(off) + ")");
+		}
+	}
+
+	void TestMeter()
+	{
+		Gpu        gpu;
+		const auto close = [](float a_left, float a_right) { return std::abs(a_left - a_right) < 0.002f; };
+		const auto dimmed = std::exp(-1.5f);
+		const auto image = gpu.RunMeter({ 0.8f * dimmed, 0.5f * dimmed, 0.3f * dimmed, 1.0f }, 1.5f);
+		Check(!image.empty() && std::ranges::all_of(image, [&](const auto& a_pixel) { return close(a_pixel.x, 0.8f) && close(a_pixel.y, 0.5f) && close(a_pixel.z, 0.3f); }), "metering sees the brightness from before the darkness");
+		const auto untouched = gpu.RunMeter({ 0.8f, 0.5f, 0.3f, 1.0f }, 0.0f);
+		Check(!untouched.empty() && std::ranges::all_of(untouched, [&](const auto& a_pixel) { return close(a_pixel.x, 0.8f); }), "without darkness it sees the picture as it is");
+		const auto deep = gpu.RunMeter({ 0.001f, 0.001f, 0.001f, 1.0f }, 9.0f);
+		const auto counted = std::ranges::count_if(deep, [](const auto& a_pixel) { return a_pixel.x > 0.0f; });
+		Check(counted > 0 && static_cast<std::size_t>(counted) * 50 < deep.size(), "the deepest darkness hardly counts (" + std::to_string(counted) + " pixels)");
+	}
+
 	void TestShader(const std::optional<std::filesystem::path>& a_reference)
 	{
 		Gpu gpu;
@@ -487,6 +585,47 @@ namespace
 			Check(dark > 500, name + ": the surroundings are dark (" + std::to_string(dark) + " pixels)");
 			Check(eyes > 0, name + ": the eyes glow (" + std::to_string(eyes) + " pixels)");
 
+			{
+				auto nightly = MakeFrame(true);
+				nightly.lightCount = 0;
+				nightly.bodyCount = 0;
+				nightly.night = { 1.6f, 1.6f, 0.8f };
+				const auto open = gpu.Run(code, size, scene, nightly);
+				const auto used = [&](const auto& a_image, auto&& a_check) {
+					for (UINT y = 0; y < static_cast<UINT>(kHeight * kScaleY); ++y) {
+						for (UINT x = 0; x < static_cast<UINT>(kWidth * kScaleX); ++x) {
+							if (!a_check(a_image[y * kWidth + x]))
+								return false;
+						}
+					}
+					return true;
+				};
+				Check(used(open, [](const auto& a_pixel) { return std::abs(a_pixel.x - 0.8f * std::exp(-1.0f)) < 0.002f && std::abs(a_pixel.z - 0.3f * std::exp(-0.5f)) < 0.002f; }), name + ": the night dims everything alike, the sky included");
+				nightly.nightClearing = 600.0f;
+				const auto lit = gpu.Run(code, size, scene, nightly);
+				const auto close = lit[static_cast<UINT>(kHeight * kScaleY - 1) * kWidth + 5].x;
+				Check(close > 0.5f && lit[5].x < 0.3f, name + ": a light keeps the night away only close by (" + std::to_string(close) + " against " + std::to_string(lit[5].x) + ")");
+			}
+			if (!variant.vr) {
+				auto pure = MakeFrame(true);
+				pure.lightCount = 0;
+				for (auto& body : pure.bodies) {
+					body.solid = 2;
+					body.smokeDensity = 0.02f;
+					body.strength = 0.0f;
+					body.glows[0].w = body.glows[1].w = 0.0f;
+				}
+				const auto  seen = gpu.Run(code, size, scene, pure);
+				float       darkest = 1.0f, steepest = 0.0f;
+				for (UINT y = 0; y < static_cast<UINT>(kHeight * kScaleY); ++y) {
+					for (UINT x = 1; x < static_cast<UINT>(kWidth * kScaleX); ++x) {
+						darkest = std::min(darkest, seen[y * kWidth + x].x);
+						steepest = std::max(steepest, std::abs(seen[y * kWidth + x].x - seen[y * kWidth + x - 1].x));
+					}
+				}
+				Check(darkest > 0.1f && darkest < 0.7f, name + ": pure darkness dims what is behind it and hides nothing (down to " + std::to_string(darkest) + " of 0.8)");
+			}
+
 			const auto withoutNormals = Compare(image, gpu.Run(code, size, scene, MakeFrame(false)));
 			Check(withoutNormals.mean < 0.02, name + ": normals from depth come close to the shader suite's (mean " + std::to_string(withoutNormals.mean) + ")");
 
@@ -515,6 +654,8 @@ int main(int a_count, char** a_arguments)
 {
 	SetConsoleOutputCP(CP_UTF8);
 	TestBodies();
+	TestCamera();
+	TestMeter();
 	TestShader(a_count > 1 ? std::optional<std::filesystem::path>(a_arguments[1]) : std::nullopt);
 	std::printf("%d failed\n", failures);
 	return failures ? 1 : 0;

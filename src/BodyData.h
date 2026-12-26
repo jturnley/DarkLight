@@ -59,7 +59,7 @@ namespace DarkLight
 		data.air = std::min(a_body.air, 1.0f);
 		data.firstCapsule = first;
 		data.capsuleCount = a_body.capsuleCount;
-		data.solid = a_body.solid != 0;
+		data.solid = std::min(a_body.solid, 2u);
 		data.glowColor = { a_body.glowColor[0], a_body.glowColor[1], a_body.glowColor[2] };
 		data.glowRadius = a_body.glowRadius;
 		data.glowHalo = a_body.glowHalo;

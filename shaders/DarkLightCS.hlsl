@@ -30,7 +30,7 @@ struct BodyData
 	float SmokeDensity;
 	uint FirstCapsule;
 	uint CapsuleCount;
-	uint Solid;         // A black mesh fills the shape
+	uint Solid;         // 1: a black mesh fills the shape. 2: pure darkness, without a core or smoke
 	float SmokeRadius;  // Holds the body and its smoke
 	float GlowHalo;     // Share of the brightness in the soft light around a glowing point
 	float Air;          // Fades to 0 while the body is out of sight, or it would darken the air through walls
@@ -57,18 +57,19 @@ cbuffer DarkLightFrame : register(b0)
 	uint BodyCount;
 	float AbsorptionScale;  // Converts absorption of linear light to the encoding of the scene target
 	float Time;
-	float3 framePad0;
+	float3 Night;  // Light taken from the whole picture, the sky included
 	BodyData Bodies[MAX_BODIES];
 	BodyCapsule Capsules[MAX_BODY_CAPSULES];
 	float2 BufferSize;
 	uint HasNormals;  // The shader suite's normals and gloss are bound; without them normals come from depth
-	uint framePad1;
+	float NightClearing;  // The night is thin up to this distance from the camera; 0 for none
 };
 
 Texture2D<float> DepthTexture : register(t0);
 Texture2D<unorm float3> NormalRoughnessTexture : register(t1);
 
 RWTexture2D<float4> SceneColor : register(u0);
+RWTexture2D<float> AbsorbedLight : register(u1);  // For auto exposure, see MeterCS.hlsl
 
 static const float SkyRayLength = 1e6;
 static const float MinAbsorption = 1e-4;
@@ -151,6 +152,8 @@ static const float SmokeNoiseScale = 0.09;  // Wisps per game unit
 static const float SmokeSpeed = 0.35;       // Outward flow cycles per second
 static const float SmokeTravel = 22.0;      // Game units a wisp moves outward in one cycle
 static const float OpaqueAbsorption = 12.0;
+static const uint PureDarkness = 2;
+static const float ClearingShare = 0.35;  // Of the night, close to somebody who carries a light
 static const float BodyAirDensity = 0.4;   // Darkness of the air around a body, relative to a placed source
 static const float BodyCoreRadius = 24.0;  // Cloth and limbs around the body that must not block its own darkness
 
@@ -195,7 +198,11 @@ float GetSmokeAbsorption(BodyData body, float3 origin, float3 rayDirection, floa
 		float3 position = origin + rayDirection * (interval.x + (float(i) + noise) * stepLength);
 		float3 outward;
 		float bodyDistance = GetBodyDistance(position, body, outward);
-		if (bodyDistance <= 0.0) {
+		if (body.Solid == PureDarkness) {
+			// Nothing is there but missing light: deepest at the skin and inside, and gone without an edge.
+			float fade = saturate(1.0 - max(bodyDistance, 0.0) / reach);
+			absorption += body.SmokeDensity * fade * fade * stepLength;
+		} else if (bodyDistance <= 0.0) {
 			// A black mesh fills a solid body; for others the capsules stand in for it.
 			absorption += (body.Solid ? body.SmokeDensity : CoreDensity) * stepLength;
 		} else if (bodyDistance < reach) {
@@ -298,8 +305,11 @@ float3 GetGlow(uint bodyIndex, float3 cameraPosition, float3 rayDirection, float
 	}
 
 	// Overlapping bodies darken little more than the strongest one, or a group would black out everything.
-	absorption += sqrt(sqrt(overlap));
+	// A light close by keeps off the night and what bodies cast, but not the bodies themselves.
+	float thinned = NightClearing > 0.0 && !isSky ? lerp(ClearingShare, 1.0, smoothstep(0.3 * NightClearing, NightClearing, surfaceDistance)) : 1.0;
+	absorption += (Night + sqrt(sqrt(overlap))) * thinned;
 
+	AbsorbedLight[pixel] = -log(max(dot(exp(-absorption), float3(0.2126, 0.7152, 0.0722)), 1e-6));
 	if (all(glow < MinAbsorption) && all(absorption < MinAbsorption))
 		return;
 

@@ -18,7 +18,7 @@
 
 namespace DarkLightAPI
 {
-	inline constexpr std::uint32_t kInterfaceVersion = 1;
+	inline constexpr std::uint32_t kInterfaceVersion = 2;
 	inline constexpr std::uint32_t kMaxBodies = 8;             // In one frame, from all plugins together; the first ones win
 	inline constexpr std::uint32_t kMaxCapsulesPerBody = 12;
 	inline constexpr std::uint32_t kMaxGlowsPerBody = 2;
@@ -42,7 +42,8 @@ namespace DarkLightAPI
 	{
 		const Capsule* capsules;
 		std::uint32_t  capsuleCount;
-		std::uint32_t  solid;         // 1: a mesh drawn black fills the shape, so only its smoke is added
+		std::uint32_t  solid;         // 1: a mesh drawn black fills the shape, so only its smoke is added. 2 (Dark Light 1.2): pure darkness, see-through
+		                              // and without smoke; smokeReach is how far it spreads and smokeDensity the light it takes per game unit
 		float          reach;         // How far the surroundings darken, from the skin
 		float          strength;      // Light absorbed at the skin; 1 leaves about a third, high values reach full black
 		float          air;           // Share of the darkness in the air around it, 0 to 1. Fade it out while the body is behind a wall
@@ -80,5 +81,9 @@ namespace DarkLightAPI
 		int (*AddBody)(const Body* a_body);
 		// Only inside collect. Draws a lit mesh (RE::BSGeometry) pure black this frame, reflecting nothing.
 		void (*BlackenMesh)(const void* a_geometry);
+		// Version 2. Only inside collect. Turns day into night this frame: takes light from the whole picture, the sky included. a_absorption is for
+		// red, green and blue; 3 leaves about a twentieth of the light. Of several plugins the strongest wins. Up to a_clearing game units from the
+		// camera the night is thin, for somebody who carries a light; 0 for none.
+		void (*DimWorld)(const float a_absorption[3], float a_clearing);
 	};
 }

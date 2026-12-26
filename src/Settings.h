@@ -26,10 +26,13 @@ namespace DarkLight
 		float         glint = 0.0f;
 		std::uint32_t shadowSteps = 12;
 		bool          linearScene = false;  // For suites whose scene target holds linear light
+		bool          diagnostics = false;  // Only in the file: reports on a draw every few seconds, and takes over changes to the file while the game runs
 
 		static Settings Get();
 		static void     Set(const Settings& a_settings);
 		static void     Load();
 		static void     Save();
+		/** @brief Loads the file again when it has changed. */
+		static void     LoadChanges();
 	};
 }

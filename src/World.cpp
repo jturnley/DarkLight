@@ -5,6 +5,8 @@
 
 #include "Bodies.h"
 #include "Bridge.h"
+#include "Exposure.h"
+#include "Probe.h"
 #include "Renderer.h"
 #include "Settings.h"
 
@@ -37,6 +39,7 @@ namespace DarkLight::World
 		float                                       scanTimer = 0.0f;
 		float                                       smokeTime = 0.0f;
 		bool                                        active = false;
+		bool                                        drawn = false;
 
 		std::atomic<bool>          placeRequested = false;
 		std::atomic<bool>          clearRequested = false;
@@ -141,6 +144,7 @@ namespace DarkLight::World
 				placedLights.clear();
 			frame.lightCount = 0;
 			frame.bodyCount = 0;
+			frame.night = {};
 			scanTimer = kScanInterval;
 			if (!active)
 				return;
@@ -189,6 +193,9 @@ namespace DarkLight::World
 				smokeTime = std::fmod(smokeTime + frameTime, kSmokeTimeWrap);
 			HandleRequests();
 			Bodies::Collect(eye, frameTime, frame);
+			// It has no place in the world, so it would lie on the map too.
+			if (ui->IsMenuOpen(RE::MapMenu::MENU_NAME))
+				frame.night = {};
 
 			scanTimer += frameTime;
 			if (!a_settings.useNegativeLights) {
@@ -206,7 +213,7 @@ namespace DarkLight::World
 		{
 			static std::uint32_t frameIndex = 0;
 			++frameIndex;
-			if (frame.lightCount > 0 || frame.bodyCount > 0) {
+			if (frame.lightCount > 0 || frame.bodyCount > 0 || frame.night.x + frame.night.y + frame.night.z > 0.0f) {
 				frame.haze = a_settings.haze;
 				frame.directional = a_settings.directional;
 				frame.glint = a_settings.glint;
@@ -214,18 +221,40 @@ namespace DarkLight::World
 				frame.frameIndex = IsTemporal() ? frameIndex : 0;
 				frame.absorptionScale = a_settings.linearScene ? 1.0f : 1.0f / kGameGamma;
 				frame.time = smokeTime;
-				if (!Renderer::Draw(frame))
+				if (Renderer::Draw(frame, a_settings.diagnostics && Probe::IsDue()))
+					drawn = true;
+				else
 					Deactivate();
 			}
 			lightCount.store(frame.lightCount, std::memory_order_relaxed);
 			bodyCount.store(frame.bodyCount, std::memory_order_relaxed);
 		}
 
+		/** @brief The player's hands and what they hold, drawn over the finished world. Not in VR, where they are part of it. */
+		struct RenderHands
+		{
+			static void thunk(bool a_first, bool a_second)
+			{
+				func(a_first, a_second);
+				const auto* camera = RE::PlayerCamera::GetSingleton();
+				if (std::exchange(drawn, false) && camera && camera->IsInFirstPerson())
+					Renderer::DrawHands(frame);
+			}
+			static inline REL::Relocation<decltype(thunk)> func;
+		};
+
 		struct RenderWorld
 		{
 			static void thunk(bool a_unknown)
 			{
+				if (Settings::Get().diagnostics) {
+					static std::uint32_t frames = 0;
+					if (++frames % 60 == 0)
+						Settings::LoadChanges();
+				}
 				const auto settings = Settings::Get();
+				Exposure::Clear();
+				drawn = false;
 				BeforeWorld(settings);
 				Bridge::BeginWorld();
 				func(a_unknown);
@@ -246,6 +275,13 @@ namespace DarkLight::World
 			return false;
 		}
 		RenderWorld::func = SKSE::GetTrampoline().write_call<5>(call.address(), RenderWorld::thunk);
+		if (!REL::Module::IsVR()) {
+			const REL::Relocation<std::uintptr_t> hands{ REL::RelocationID(35560, 36559).address() + REL::Relocate<std::uintptr_t>(0x944, newerLayout ? 0x971 : 0x954) };
+			if (*reinterpret_cast<const std::uint8_t*>(hands.address()) == kCall)
+				RenderHands::func = SKSE::GetTrampoline().write_call<5>(hands.address(), RenderHands::thunk);
+			else
+				logger::warn("The player's hands are not drawn where it is expected in this version; the night leaves them bright");
+		}
 		logger::info("Ready");
 		return true;
 	}
